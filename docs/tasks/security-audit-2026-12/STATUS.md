@@ -77,6 +77,8 @@
 - [x] next-bun 보고 수신·대조 (pnpm·Docker 태그는 메인이 1차 출처로 확인)
 - [x] 사용자 결정: 세 레포 모두 착수
 - [x] next-bun·nerd-back 패치 보고 대조
-- [ ] 커밋·PR — 사용자 지시 후
+- [x] 로컬 커밋(2026-12-11): bun `e397d53`·`f972ccd`·`8beebef` · next-bun `a519321`·`3a90295` · nerd-back `f67ba7f` — 세 레포 모두 로컬 arm64 docker build·컨테이너 `node -v` 실검증 후
+  - next-bun: 컨테이너에서 `/_next/image` 200 webp(linux-arm64 sharp 0.35.5) · nerd-back: back·front 이미지 node v22.24.0·corepack pnpm 10.34.7
+- [ ] 푸시·PR — 사용자 지시 후 (next-bun은 머지 후 dependabot `node-24.23.0` PR 닫기)
 - 배포 직후 조치: 운영 컨테이너 `node -v` = 24.24.0 확인(bun·next-bun), 22.24.0(nerd-back)
 - 후속: `minimumReleaseAge` 도입 검토(세 레포) · next-bun: CI에서 FROM과 `node -v` 비교 단계, dev audit 25건, eslint 9 지원 종료 → 메이저 검토 · nerd-back: dev vite 7.3.6(직접 의존 추가 필요)
