@@ -49,6 +49,18 @@
 - HSTS는 Caddy가 사이트 루트에 `header ?Strict-Transport-Security` 로 붙인다(`?` — 백엔드 helmet 값이 있으면 그대로 둔다)
 - Caddy 이미지는 `infra/docker-stack.yml`에서 버전 고정(`caddy:2.11.x`) — 올릴 때 릴리스 노트의 breaking changes를 Caddyfile과 대조하고 새 이미지로 validate부터
 
+### 레지스트리 (`infra_registry`)
+- 이미지 `registry:3.x`(distribution v3) 태그 고정 — 설정은 **`/etc/distribution/config.yml`** 에 마운트한다. v3 이미지는 CMD 인자로 이 경로를 넘기고 인자가 `REGISTRY_CONFIGURATION_PATH`보다 우선한다 — 옛 경로(`/etc/docker/registry/config.yml`)에 두면 인증 없는 기본 설정으로 뜬다(실측)
+- 외부 포트를 공개하지 않는다 — push/pull은 모두 도메인 `/v2/*` → Caddy(TLS) → overlay `infra_registry:5000`
+- 계정은 htpasswd(bcrypt) 1개. 자격증명이 있는 곳 — **교체할 때 셋 다 바꾼다**(하나라도 빠지면 배포가 실패한다):
+  1. fs-02 `/home/ubuntu/desktop/deploy/sys/registry/auth/htpasswd` → `docker service update --force infra_registry`로 재시작
+  2. 노드의 `ubuntu` docker 로그인(`~/.docker/config.json`) — 배포는 `DEPLOY_SERVER`(레포별 시크릿) 노드에서 `--with-registry-auth`로 그 노드에 저장된 로그인을 쓴다. 어느 노드인지가 레포마다 시크릿이라 **세 노드 모두** `docker login <도메인> -u <계정> --password-stdin`
+  3. 레지스트리를 쓰는 모든 레포(이 레포·`next-bun`·그 밖의 레포)의 GitHub **environment** secret `REGISTRY_PASSWORD`(`prod`/`PROD`) — 값 끝에 개행을 넣지 않는다(워크플로가 `echo … | docker login --password-stdin`)
+  - 확인: 도메인 `/v2/_catalog`가 새 자격증명 200·없음 401, 이후 각 레포 배포 재실행
+- 롤백: registry 블록 **전체**(이미지 + 설정 마운트 경로)를 함께 되돌린다 — `git revert` 또는 `docker service rollback infra_registry`(직전 spec 통째 복원). 이미지 태그만 `registry:2`로 바꾸면 v2 CMD 경로(`/etc/docker/registry/config.yml`)와 마운트가 어긋나 **인증 없는 레지스트리가 도메인 `/v2/*`로 열린다**. registry엔 healthcheck가 없어 deploy-infra의 completed 판정으로 이 상태를 못 잡는다
+- 배포·롤백 직후 반드시 확인: 도메인 `/v2/_catalog` **무인증 401**
+- 가비지 컬렉션: root crontab `registryGarbageCollect.sh`(fs-02) — ⚠️ 인자가 옛 서비스명(`sys_registry`)이고 스크립트 안 설정 경로도 v2 경로라 **현재 동작하지 않는다**(후속, `docs/tasks/infra-security-2026-12/STATUS.md`)
+
 ## 레플리카 확장
 
 각 레포의 `infra/docker-stack.app.yml` 의 `deploy.replicas` 수정 → PR merge → CI/CD 자동 반영.
@@ -74,7 +86,7 @@
 | `infra_redis` | Docker volume `redis-data` | `/data` | Redis AOF |
 | `infra_registry` | `/home/ubuntu/desktop/deploy/sys/registry/data` | `/var/lib/registry` | 이미지 저장소 (재시작해도 유지) |
 | `infra_registry` | `/home/ubuntu/desktop/deploy/sys/registry/auth` | `/auth` | htpasswd 인증 |
-| `infra_registry` | `/home/ubuntu/desktop/deploy/sys/registry/config.yml` | `/etc/docker/registry/config.yml` | registry 설정 |
+| `infra_registry` | `/home/ubuntu/desktop/deploy/sys/registry/config.yml` | `/etc/distribution/config.yml` | registry 설정 (v3 경로) |
 | `prod_nest_app` | `/home/ubuntu/desktop/deploy/sys/config/oracle` | `/opt/oracle` | Oracle wallet + instantclient |
 | `prod_nest_app` | `/home/ubuntu/desktop/deploy/sys/shared` | `/app/shared` | 사용자 공유 파일 폴더 |
 
