@@ -88,14 +88,17 @@ services:
       retries: 3
 
   registry:
-    image: registry:2
+    # distribution v3 — v2(registry:2)는 2025-02 이후 갱신 중단. 태그 고정(올릴 때 릴리스 노트 확인)
+    image: registry:3.1.4
     environment:
-      REGISTRY_CONFIGURATION_PATH: /etc/docker/registry/config.yml
+      # v3 이미지는 CMD 인자로 /etc/distribution/config.yml 을 넘기고, 인자가 이 환경변수보다 우선한다(이 값은 실제로 쓰이지 않는다).
+      # 설정은 반드시 /etc/distribution/config.yml 에 마운트한다 — 옛 경로에 두면 이미지 기본 설정(인증 없음)으로 뜬다(2026-12 실측: 무인증 catalog 200)
+      REGISTRY_CONFIGURATION_PATH: /etc/distribution/config.yml
     # 포트를 공개하지 않는다 — push/pull은 모두 Caddy(도메인, TLS) → overlay `infra_registry:5000` 경로를 쓴다.
     # ingress로 5000을 공개하면 모든 노드에서 평문 HTTP 인증 엔드포인트가 외부에 열린다(2026-12 스캐너 접근 확인)
     volumes:
       - /home/ubuntu/desktop/deploy/sys/registry/auth:/auth
-      - /home/ubuntu/desktop/deploy/sys/registry/config.yml:/etc/docker/registry/config.yml
+      - /home/ubuntu/desktop/deploy/sys/registry/config.yml:/etc/distribution/config.yml
       - /home/ubuntu/desktop/deploy/sys/registry/data:/var/lib/registry
     networks:
       - sys_default
