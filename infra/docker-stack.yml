@@ -2,7 +2,9 @@ version: '3.8'
 
 services:
   caddy:
-    image: caddy:latest
+    # 버전 고정 — latest는 Swarm이 배포 시점 digest로 고정해 새 릴리스가 자동 반영되지 않는다(보안 패치 누락).
+    # 올릴 때: Caddy 릴리스 노트의 breaking changes를 Caddyfile과 대조하고, 새 이미지로 `caddy validate`를 먼저 돌린다
+    image: caddy:2.11.9
     command: ["caddy", "run", "--watch", "--config", "/config/Caddyfile", "--adapter", "caddyfile"]
     # host 모드 — Swarm ingress IPVS 우회 → 클라이언트 공인 IP 보존
     # (IP 화이트리스트 사용을 위해 필수. ingress 모드는 L4 SNAT 해서 IP 가려짐)
@@ -49,7 +51,9 @@ services:
         max_attempts: 0
 
   redis:
-    image: redis:7-alpine
+    # 실행 중인 이미지 digest로 고정 — 태그만 두면 infra 스택을 재배포할 때마다(caddy 갱신 등) Docker Hub의 새 digest로
+    # Redis가 의도치 않게 교체·재시작된다. Redis를 올릴 때만 이 줄을 의도적으로 바꾼다 (현재 7.4.11)
+    image: redis:7-alpine@sha256:892022f9f18c26c92c30e15194d132f90044af87b94a491a75429bbc3982eab1
     command:
       - redis-server
       - --appendonly
@@ -87,10 +91,8 @@ services:
     image: registry:2
     environment:
       REGISTRY_CONFIGURATION_PATH: /etc/docker/registry/config.yml
-    ports:
-      - target: 5000
-        published: 5000
-        mode: ingress
+    # 포트를 공개하지 않는다 — push/pull은 모두 Caddy(도메인, TLS) → overlay `infra_registry:5000` 경로를 쓴다.
+    # ingress로 5000을 공개하면 모든 노드에서 평문 HTTP 인증 엔드포인트가 외부에 열린다(2026-12 스캐너 접근 확인)
     volumes:
       - /home/ubuntu/desktop/deploy/sys/registry/auth:/auth
       - /home/ubuntu/desktop/deploy/sys/registry/config.yml:/etc/docker/registry/config.yml
