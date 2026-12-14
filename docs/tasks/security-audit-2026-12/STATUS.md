@@ -5,7 +5,7 @@
 |---|---|---|---|
 | 메인·백엔드 | (이 세션) | `bun` | `fix-onam-security-deps-2026-12` (`origin/develop` `2f7444e`) · worktree `.claude/worktrees/security-deps` |
 | 프론트 | `next-bun-1c` | `next-bun` | `fix-onam-security-deps-2026-12` (origin/develop) — 패치 진행 |
-| 별도 백엔드 | `back-69` | `wanted_ai_2026/nerd-back` (pnpm 모노레포) | `fix/security-deps-2026-12` (origin/main) — 패치 진행 · 구 `fix/security-deps-2026-10`은 참고만 |
+| 별도 백엔드 | `main 브랜치 배포` (구 `back-69`) | `wanted_ai_2026/nerd-back` (pnpm 모노레포) | `fix/security-deps-2026-12` (origin/main) — 패치 진행 · 구 `fix/security-deps-2026-10`은 참고만 |
 - 세션 이름은 사용자가 지정한 값이다(2026-12-11). 바뀌면 이 표를 갱신한다.
 
 ## 목표 & 수용 기준
@@ -79,6 +79,12 @@
 - [x] next-bun·nerd-back 패치 보고 대조
 - [x] 로컬 커밋(2026-12-11): bun `e397d53`·`f972ccd`·`8beebef` · next-bun `a519321`·`3a90295` · nerd-back `f67ba7f` — 세 레포 모두 로컬 arm64 docker build·컨테이너 `node -v` 실검증 후
   - next-bun: 컨테이너에서 `/_next/image` 200 webp(linux-arm64 sharp 0.35.5) · nerd-back: back·front 이미지 node v22.24.0·corepack pnpm 10.34.7
-- [ ] 푸시·PR — 사용자 지시 후 (next-bun은 머지 후 dependabot `node-24.23.0` PR 닫기)
+- [x] 푸시·PR: bun #346 · next-bun #419 · nerd-back #95 — CI 전부 통과
+- [x] bun 운영 배포(사용자 지시 "모두 main 까지 배포 진행"): #346→develop `e1e6032`, release #347→main `da0b3b4`, deploy run 48741252684 success, `prod_nest_app` 3/3 converged `prod_nest:da0b3b4`. 롤백 기준 SHA `857f79c`
+- [x] next-bun 운영 배포: #419→develop `0fb6b0e`, release #420→main `7d675f5`, run 48742460705 success, `prod_next_app` 4/4 converged. 롤백 기준 `41fd452` · dependabot #418은 자동 종료(대체 코멘트 남김)
+- [x] nerd-back 운영 배포: #95 머지 `3083bdb`(사용자가 해당 세션과 메인 양쪽에 직접 지시), deploy-back·deploy-front success, liveness 200
+- [x] 운영 컨테이너 `node -v`(사용자 허가: fs-01 확인 명령만): prod_nest_app 3개 `da0b3b4` v24.24.0 · prod_nerd_back/front_app 각 3개 `3083bdb` v22.24.0
+- [x] next-bun 운영 컨테이너 `node -v`: prod_next_app 4개 `7d675f5` v24.24.0
+- **세 레포 운영 배포·버전 확인 완료 (2026-12-11)**. 남은 것은 후속 항목뿐
 - 배포 직후 조치: 운영 컨테이너 `node -v` = 24.24.0 확인(bun·next-bun), 22.24.0(nerd-back)
 - 후속: `minimumReleaseAge` 도입 검토(세 레포) · next-bun: CI에서 FROM과 `node -v` 비교 단계, dev audit 25건, eslint 9 지원 종료 → 메이저 검토 · nerd-back: dev vite 7.3.6(직접 의존 추가 필요)
