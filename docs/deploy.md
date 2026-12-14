@@ -6,9 +6,9 @@
 
 | 스택 | 서비스 | Replicas | 배치 노드 | 내부 DNS |
 |------|--------|:---:|---------|---------|
-| `infra` | `infra_caddy` | 2 | fs-01 | `infra_caddy:80/443` |
+| `infra` | `infra_caddy` | 1 | fs-01 | `infra_caddy:80/443` (host 모드) |
 | `infra` | `infra_redis` | 1 | fs-01 (Manager) | `infra_redis:6379` |
-| `infra` | `infra_registry` | 1 | fs-02 | `infra_registry:5000` (영속 bind mount) |
+| `infra` | `infra_registry` | 1 | fs-02 | `infra_registry:5000` (영속 bind mount · 외부 포트 비공개 — 도메인 `/v2/*` → Caddy 경유만) |
 | `prod_nest` | `prod_nest_app` | 3 | fs-01 | `prod_nest_app:3500` |
 | `prod_next` | `prod_next_app` | 4 | fs-01 | `prod_next_app:3000` |
 
@@ -45,6 +45,9 @@
 - 서버 직접 관리 (`/home/ubuntu/desktop/deploy/infra/caddy/config/Caddyfile`)
 - 공개 레포 보안 정책으로 **Git 커밋 안 함** (도메인/IP 노출 방지)
 - Caddy `--watch` 옵션으로 자동 reload
+- 수정 절차: 백업(config 디렉토리 밖) → `Caddyfile.new` 작성 → `docker exec <caddy> caddy validate --config /config/Caddyfile.new --adapter caddyfile` → `mv`로 교체 → reload 로그 확인
+- HSTS는 Caddy가 사이트 루트에 `header ?Strict-Transport-Security` 로 붙인다(`?` — 백엔드 helmet 값이 있으면 그대로 둔다)
+- Caddy 이미지는 `infra/docker-stack.yml`에서 버전 고정(`caddy:2.11.x`) — 올릴 때 릴리스 노트의 breaking changes를 Caddyfile과 대조하고 새 이미지로 validate부터
 
 ## 레플리카 확장
 
