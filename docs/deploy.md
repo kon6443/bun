@@ -59,7 +59,13 @@
   - 확인: 도메인 `/v2/_catalog`가 새 자격증명 200·없음 401, 이후 각 레포 배포 재실행
 - 롤백: registry 블록 **전체**(이미지 + 설정 마운트 경로)를 함께 되돌린다 — `git revert` 또는 `docker service rollback infra_registry`(직전 spec 통째 복원). 이미지 태그만 `registry:2`로 바꾸면 v2 CMD 경로(`/etc/docker/registry/config.yml`)와 마운트가 어긋나 **인증 없는 레지스트리가 도메인 `/v2/*`로 열린다**. registry엔 healthcheck가 없어 deploy-infra의 completed 판정으로 이 상태를 못 잡는다
 - 배포·롤백 직후 반드시 확인: 도메인 `/v2/_catalog` **무인증 401**
-- 가비지 컬렉션: root crontab `registryGarbageCollect.sh`(fs-02) — ⚠️ 인자가 옛 서비스명(`sys_registry`)이고 스크립트 안 설정 경로도 v2 경로라 **현재 동작하지 않는다**(후속, `docs/tasks/infra-security-2026-12/STATUS.md`)
+- 정리: `infra/registry/registry-cleanup.py` — 레포마다 최근 10개 태그와 서비스가 쓰는 태그(현재·직전 spec)만 남기고 지운 뒤 GC를 돌린다
+  - 실행: fs-02 root crontab, 매주 일요일 04:00(KST). 서버 사본은 자동 배포되지 않는다 — 스크립트를 고치면 서버의 `/usr/local/sbin/registry-cleanup.py`도 바꾼다. 로그는 `/var/log/registry-cleanup.log`
+  - 도는 동안(수십 초) 레지스트리가 멈춰 배포가 실패할 수 있다 → 배포를 다시 실행한다. 서비스는 영향이 없다
+  - 지운 태그로는 롤백(수동 배포 `image_tag`)할 수 없다 — 그 커밋을 다시 빌드한다
+  - 레지스트리를 켠 채 GC를 돌리지 않는다 — inmemory 캐시 때문에 다음 push가 깨진 이미지를 올린다
+  - 레지스트리가 꺼진 채 남았으면: `docker rm -f registry-cleanup-gc` → `docker service scale infra_registry=1`
+  - 지울 목록만 보려면 `--apply` 없이 실행한다
 
 ## 레플리카 확장
 
