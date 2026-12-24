@@ -41,3 +41,10 @@ export const NotificationTelegramUnlinkErrorResponseDto = defineDomainError({
   status: 500,
   message: '연동 해제 처리 중 오류가 발생했습니다.',
 });
+
+/** 텔레그램이 보낸 webhook 요청이 아님 (401) */
+export const NotificationTelegramWebhookUnauthorizedErrorResponseDto = defineDomainError({
+  code: 'NOTIFICATION_TELEGRAM_WEBHOOK_UNAUTHORIZED',
+  status: 401,
+  message: '텔레그램 webhook 요청을 확인할 수 없습니다.',
+});
