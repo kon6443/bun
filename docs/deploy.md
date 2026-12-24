@@ -85,6 +85,32 @@
 - 백엔드/프론트 **공유** (YAML `env_file:` 지시어로 컨테이너 주입)
 - 프론트의 `NEXT_PUBLIC_*` 변수는 빌드 시 인라이닝 (`.env.build` 참조, 런타임 env 주입 불가)
 
+### 텔레그램 webhook 시크릿 (`BOT_WEBHOOK_SECRET_TELEGRAM`)
+- 서버 `.env`의 값과 텔레그램에 등록한 값(`setWebhook`의 `secret_token`)이 같아야 한다. 다르면 백엔드가 webhook을 401로 거절해 봇 연동(`/start`)과 그룹 제거 감지가 멈춘다. 알림 발송은 영향이 없다.
+- **순서: 텔레그램 등록 → 백엔드 배포.** 등록만 된 상태에서는 헤더가 더 올 뿐이라 안전하다. 반대로 하면 등록할 때까지 거절된다.
+- `.env` 값은 따옴표 없이 영문·숫자·`_`·`-`만 쓴다 — `env_file`은 따옴표를 벗기지 않아 등록한 값과 달라진다.
+- fs-01에서 실행한다(값은 화면에 나오지 않는다):
+
+```bash
+ENV_FILE=/home/ubuntu/desktop/deploy/sys/config/env/.env
+val() { grep "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d '\r'; }
+
+# 1) 없을 때만 새 값을 만들어 추가
+grep -q '^BOT_WEBHOOK_SECRET_TELEGRAM=' "$ENV_FILE" || printf '\nBOT_WEBHOOK_SECRET_TELEGRAM=%s\n' "$(openssl rand -hex 32)" >> "$ENV_FILE"
+
+# 2) 지금 등록된 주소 그대로 시크릿만 붙여 다시 등록
+API="https://api.telegram.org/bot$(val BOT_TOKEN_TELEGRAM)"
+HOOK=$(curl -s -m 10 "$API/getWebhookInfo" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["url"])')
+if [ -n "$HOOK" ]; then
+  curl -sS -m 10 "$API/setWebhook" --data-urlencode "url=$HOOK" --data-urlencode "secret_token=$(val BOT_WEBHOOK_SECRET_TELEGRAM)"   # "ok":true 여야 한다
+else
+  echo "webhook 주소를 읽지 못했다(미등록 또는 조회 실패) — 중단"
+fi
+```
+
+- 배포 뒤 확인: 헤더 없는 `POST /api/v1/telegram/webhook`이 401이고, 봇이 있는 그룹에서 `/start`를 보내면 답이 온다. 답이 없으면 위 블록의 `ENV_FILE`·`val`·`API` 정의를 실행한 뒤 `curl -sS -m 10 "$API/getWebhookInfo"`의 `last_error_message`를 본다.
+- 끄기: `.env`에서 줄을 지우고 스택을 다시 배포하면 검증 없이 받는다(`docker service update --force`로는 `env_file`이 반영되지 않는다).
+
 ## 영속 저장소
 
 | 서비스 | 호스트 경로 | 컨테이너 경로 | 용도 |

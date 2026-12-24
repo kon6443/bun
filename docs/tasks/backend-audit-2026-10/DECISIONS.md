@@ -86,3 +86,12 @@
 - **근거**: `workflow_run`은 기본 브랜치의 워크플로 정의로 실행된다. 또 트리거 커밋과 배포 커밋이 같은지 직접 보장하지 않는다. `needs`는 같은 실행 안에서 같은 SHA를 검증하고 배포한다.
 - **버린 대안**: `workflow_run`.
 - **참고**: 앞서 STATUS 위험 절에 있던 "긴급 시 `workflow_dispatch` 수동 배포"는 삭제한다. 현재 앱 배포 워크플로에는 이 트리거가 없다. dispatch 관련 결정은 프론트 Q8과 함께 보류돼 있다.
+
+## D-011 — S3(Telegram webhook 발신자 검증)을 재개한다 (2026-12-24, supersedes D-007의 S3 부분)
+- **맥락**: 사용자가 착수를 지시했다. 이 webhook에 챗봇 명령을 붙이는 안을 검토하면서 위조 요청 위험이 다시 나왔다.
+- **결정**:
+  - `TelegramWebhookGuard`가 `X-Telegram-Bot-Api-Secret-Token` 헤더를 env `BOT_WEBHOOK_SECRET_TELEGRAM`과 비교하고, 다르면 401 `NOTIFICATION_TELEGRAM_WEBHOOK_UNAUTHORIZED`로 거절한다.
+  - env가 없으면 경고만 남기고 통과시킨다. 등록 전에 배포돼도 팀 연동이 끊기지 않게 하기 위함이다.
+  - 롤아웃 순서는 텔레그램 등록 → 배포다. 절차는 `docs/deploy.md`.
+- **버린 대안**: env가 없을 때 거절. 등록 전에 배포하면 `/start` 연동이 멈춘다.
+- **영향**: 호출자는 텔레그램뿐이라 프론트 변경은 없다. 시크릿 등록은 담당자가 한다.
