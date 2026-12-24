@@ -1,7 +1,7 @@
 # 백엔드 전수조사 후속 — 보안 '상' 등급 · CI/CD 개선
 
-- **상태**: 🟢 완료 — main 머지(#253·#254)·운영 배포 성공(앱 3/3 completed, infra·monitoring success). S3·S8 보류 (2026-10-15)
-- **최종수정**: 2026-10-15
+- **상태**: 🟢 완료 — main 머지(#253·#254)·운영 배포 성공(앱 3/3 completed, infra·monitoring success). S8 보류. S3은 2026-12-24 재개 — 코드·텔레그램 등록 완료, 배포 대기(D-011)
+- **최종수정**: 2026-12-24
 - **관련 문서**: DECISIONS.md(결정·근거) · WORKLOG.md(전수조사 원표·리뷰 기록) · 짝 프론트 `../next-bun/docs/tasks/front-audit-fixes/STATUS.md` · 기등재 `../tasks-nestjs-improvements.md` D36(이 폴더의 S5가 처리)
 
 ## 세션·브랜치
@@ -41,7 +41,7 @@
 | S6 | 삭제 댓글 본문을 내보내지 않는다 (D-004) | `getCommentsByTaskId` 매핑에서 status=0이면 `commentContent: ""` | 삭제·정상 댓글 테스트 | `fix(team)` |
 | S7a | 배포 성공·실패를 정확히 판정한다 (D-006·D-008) | 앱·infra 배포 스크립트에 `set -euo pipefail`과 `--detach=false`를 넣는다. 서비스별 `UpdateStatus.State`로 판정한다: `completed` 또는 상태 없음은 성공, `rollback_*`·`paused`는 실패이며 `docker service ps`를 출력한다. 전체 대기 상한은 15분 | `bash -n` + 다음 배포 로그 | `fix(ci)` |
 | S7b | Swarm 스택 설정을 바꾼다 (D-008·D-009) | `infra/docker-stack.app.yml`: `update_config.monitor: 60s`, `restart_policy.delay: 10s`(재시작 횟수 상한은 두지 않는다). Dockerfile `HEALTHCHECK`를 제거해 스택 한 곳으로 모은다. `README.md:196`의 `prod_next` 레플리카 수를 4로 고친다 | `docker stack config -c`(로컬 docker가 있을 때) + 다음 배포의 수렴 시간 실측 | `chore(infra)` |
-| S3 (보류 D-007) | Telegram webhook 출처 검증 | — | — | — |
+| S3 (재개 D-011) | Telegram webhook 출처 검증 | `TelegramWebhookGuard` + env `BOT_WEBHOOK_SECRET_TELEGRAM` | 가드 단위 테스트 · E2E · 배포 뒤 401 확인 | `fix(notification)` |
 | S8 (보류 D-007) | JWT 추출 Bearer 우선 | — | — | — |
 
 ## 진행 체크리스트
@@ -54,7 +54,7 @@
 ## 미해결 질문 · 차단
 | # | 질문 | 누구에게 | 상태 |
 |---|---|---|---|
-| Q1 | Telegram 시크릿 롤아웃 | 사용자 | 보류 (D-007) |
+| Q1 | Telegram 시크릿 롤아웃 | 사용자 | 재개 (D-011) — 코드·텔레그램 등록 완료, 배포 대기 |
 | Q2 | CI 게이트 범위 | 사용자 | 해결 (D-005) |
 | Q3 | GitHub 저장소 설정(필수 체크·`prod` 환경 보호) | 사용자 | 보류 — S5 머지 후 다시 묻는다 |
 | Q4 | 삭제 댓글 본문 비노출 | 프론트 조사 | 해결 (D-004) |
@@ -72,6 +72,7 @@
 - D-008 배포 판정과 Swarm 설정을 바꾸고, 프론트 레플리카는 4로
 - D-009 `restart_policy.max_attempts`는 두지 않는다 (D-008 일부를 대체)
 - D-010 CI 게이트 연결 방식 = reusable workflow(`workflow_call`) + `needs`
+- D-011 S3 재개 — webhook 시크릿 검증, env가 없으면 경고 후 통과
 
 ## 검증 명령 (DoD)
 - `pnpm ci:core` (lint → test → build) · 일부만 돌릴 때 `pnpm test -- --testPathPatterns <pattern>`
